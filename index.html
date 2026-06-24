@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>iOS Settings</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+        body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text',system-ui,sans-serif;background:#f0f0f5;color:#000;-webkit-font-smoothing:antialiased;overflow:hidden;height:100dvh}
+        .app{height:100dvh;overflow:hidden;position:relative}
+
+        /* Pages with liquid glass */
+        .page{position:absolute;inset:0;background:linear-gradient(180deg,#f5f5f7 0%,#ebebed 100%);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateX(100%);transition:transform .4s cubic-bezier(.25,.1,.25,1);will-change:transform;z-index:1;padding-bottom:60px}
+        .page.active{transform:translateX(0);z-index:2}
+        .page.root{transform:translateX(0);z-index:1}
+
+        /* Liquid glass card effect */
+        .glass{background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-radius:16px;border:.5px solid rgba(255,255,255,.6);box-shadow:0 2px 20px rgba(0,0,0,.06),inset 0 1px 0 rgba(255,255,255,.8)}
+        .glass-item{background:rgba(255,255,255,.65);backdrop-filter:saturate(150%) blur(16px);-webkit-backdrop-filter:saturate(150%) blur(16px);border-radius:12px;border:.5px solid rgba(255,255,255,.5);box-shadow:0 1px 8px rgba(0,0,0,.04),inset 0 .5px 0 rgba(255,255,255,.7)}
+
+        .nav{padding:env(safe-area-inset-top,12px) 16px 4px;display:flex;align-items:center;gap:4px}
+        .nav-back{color:#007aff;font-size:17px;cursor:pointer;display:flex;align-items:center;gap:2px;background:none;border:none;font-family:inherit}
+        .nav-back svg{width:11px;height:20px}
+        .title{font-size:34px;font-weight:700;padding:4px 20px 16px;letter-spacing:-.3px}
+
+        .list{margin:0 0 10px;padding:0 16px}
+        .items{overflow:hidden;border-radius:14px}
+        .item{display:flex;align-items:center;padding:11px 14px;gap:12px;min-height:44px;background:rgba(255,255,255,.7);backdrop-filter:saturate(120%) blur(12px);-webkit-backdrop-filter:saturate(120%) blur(12px);position:relative;border-bottom:.5px solid rgba(60,60,67,.08)}
+        .item:last-child{border-bottom:none}
+        .item:first-child{border-radius:14px 14px 0 0}
+        .item:last-child{border-radius:0 0 14px 14px}
+        .item:only-child{border-radius:14px}
+        .item+.item::before{display:none}
+
+        .ico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+        .ico img{width:100%;height:100%;object-fit:cover;border-radius:7px}
+        .lbl{flex:1;font-size:16px}
+        .val{color:#8e8e93;font-size:15px}
+        .chev{color:#c7c7cc;font-size:14px}
+        .row-click{cursor:pointer;-webkit-user-select:none}
+        .row-click:active{background:rgba(0,0,0,.05)!important}
+
+        /* Toggle */
+        .sw{width:51px;height:31px;border-radius:16px;background:#e9e9ea;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;border:.5px solid rgba(0,0,0,.04)}
+        .sw::after{content:'';position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 2px 4px rgba(0,0,0,.15);transition:transform .2s}
+        .sw.on{background:#34c759;border-color:rgba(52,199,89,.3)}
+        .sw.on::after{transform:translateX(20px)}
+
+        .badge{background:#ff3b30;color:#fff;font-size:13px;font-weight:600;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 6px;margin-left:8px}
+        .section{font-size:13px;color:#8e8e93;text-transform:uppercase;padding:24px 16px 8px;font-weight:500}
+        .sub-title{font-size:28px;font-weight:700;padding:4px 20px 8px}
+
+        /* Search - fixed at bottom */
+        .search-wrap{position:fixed;bottom:0;left:0;right:0;padding:0 16px 10px;z-index:100;background:linear-gradient(to bottom,transparent,rgba(245,245,247,.85) 40%)}
+        .search-in{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.8);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-radius:12px;padding:9px 12px;border:.5px solid rgba(255,255,255,.6);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+        .search-in svg{width:16px;height:16px;fill:#8e8e93;flex-shrink:0}
+        .search-in input{flex:1;border:none;background:none;font-size:16px;font-family:inherit;outline:none;color:#000}
+        .search-in input::placeholder{color:#8e8e93}
+        .search-in .mic{margin-left:auto;fill:#007aff;width:18px;height:18px}
+
+        /* Modal */
+        .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;justify-content:center;align-items:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+        .modal-bg.active{display:flex}
+        .modal-box{background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(40px);-webkit-backdrop-filter:saturate(180%) blur(40px);border-radius:14px;width:270px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.12);border:.5px solid rgba(255,255,255,.5)}
+        .modal-body{padding:20px 16px;text-align:center}
+        .modal-body h3{font-size:17px;font-weight:600;margin-bottom:4px}
+        .modal-body p{font-size:13px;color:#6e6e73;line-height:1.4}
+        .modal-btns{border-top:.5px solid rgba(60,60,67,.1);display:flex}
+        .modal-btns button{flex:1;padding:11px;font-size:17px;color:#007aff;background:none;border:none;cursor:pointer}
+        .modal-btns button:active{background:rgba(0,0,0,.05)}
+        .modal-btns button+button{border-left:.5px solid rgba(60,60,67,.1)}
+        .modal-btns .b{font-weight:600}
+
+        /* Forms */
+        .pw-in{width:100%;border:.5px solid rgba(60,60,67,.15);border-radius:10px;padding:10px 12px;font-size:17px;font-family:inherit;outline:none;background:rgba(255,255,255,.8)}
+        .pw-in:focus{border-color:#007aff;background:#fff}
+        .pw-wrap{padding:0 16px 12px}
+        .pw-label{display:block;font-size:13px;color:#8e8e93;margin-bottom:6px;padding:0 16px;font-weight:500}
+        .big-btn{display:block;width:calc(100% - 32px);margin:0 16px 12px;padding:14px;border:none;border-radius:12px;background:#007aff;color:#fff;font-size:17px;font-weight:600;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(0,122,255,.3)}
+        .big-btn:active{opacity:.8;transform:scale(.98)}
+        .link{color:#007aff;font-size:15px;text-align:center;padding:12px 16px;cursor:pointer}
+        .link:active{opacity:.6}
+        .spinner{width:28px;height:28px;border:3px solid rgba(0,122,255,.15);border-top-color:#007aff;border-radius:50%;animation:sp .7s linear infinite;margin:0 auto 12px}
+        @keyframes sp{to{transform:rotate(360deg)}}
+        .pw-f{position:relative}
+        .pw-f input{padding-right:60px}
+        .pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#007aff;font-size:15px;cursor:pointer;background:none;border:none;font-family:inherit}
+
+        /* Gear icon */
+        .gear{width:60px;height:60px;border-radius:15px;background:rgba(142,142,147,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;border:.5px solid rgba(255,255,255,.5)}
+        .gear svg{width:36px;height:36px;fill:#8e8e93}
+
+        /* Signal */
+        .signal{display:flex;gap:1.5px;align-items:flex-end}
+        .sb{width:3px;border-radius:1px;background:#c7c7cc}
+        .sb.a{background:#007aff}
+        .lock{width:12px;height:12px;margin-left:6px;fill:#8e8e93}
+        .ck{color:#007aff;font-size:17px;font-weight:600}
+
+        /* Battery bar */
+        .bat-bar{background:rgba(255,255,255,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;padding:24px 16px;text-align:center;margin-bottom:10px;margin:0 16px 10px;border:.5px solid rgba(255,255,255,.5);box-shadow:0 2px 12px rgba(0,0,0,.04)}
+        .storage-bar{background:rgba(255,255,255,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;padding:24px 16px;text-align:center;margin:0 16px 10px;border:.5px solid rgba(255,255,255,.5);box-shadow:0 2px 12px rgba(0,0,0,.04)}
+    </style>
+</head>
+<body>
+<div class="app">
+
+<!-- ============ MAIN ============ -->
+<div class="page root" id="pMain">
+    <div class="title">Settings</div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item row-click" onclick="go('pAppleID')" style="padding:12px 14px">
+                <div style="width:60px;height:60px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#fff;display:flex;align-items:center;justify-content:center">
+                    <img src="icons/appleid.png" style="width:60px;height:60px;object-fit:cover" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=&quot;width:60px;height:60px;background:linear-gradient(135deg,#e8e8ed,#d1d1d6);border-radius:50%;display:flex;align-items:center;justify-content:center&quot;><svg viewBox=&quot;0 0 24 24&quot; width=&quot;30&quot; height=&quot;30&quot; fill=&quot;#8e8e93&quot;><path d=&quot;M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z&quot;/></svg></div>'">
+                </div>
+                <div style="flex:1;min-width:0">
+                    <div style="font-size:18px;font-weight:600">Apple Account</div>
+                    <div style="font-size:13px;color:#8e8e93;margin-top:1px;line-height:1.3">Sign in to access your iCloud data, the App Store, Apple services, and more.</div>
+                </div>
+                <span class="chev">›</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item">
+                <div class="ico" style="background:#ff9500"><img src="icons/airplane.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;18&quot;><path d=&quot;M21 16v-2l-8-5V3.5A1.5 1.5 0 0011.5 2 1.5 1.5 0 0010 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z&quot;/></svg>')"></div>
+                <span class="lbl">Airplane Mode</span>
+                <div class="sw" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="item row-click" onclick="go('pWifi')">
+                <div class="ico" style="background:#007aff"><img src="icons/wifi.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;18&quot;><path d=&quot;M1 9l2 2a16.3 16.3 0 0118 0l2-2C17 3 7 3 1 9zm4 4l3 3 3-3a7.2 7.2 0 00-6 0zm4 4l2 2 2-2a3.6 3.6 0 00-4 0z&quot;/></svg>')"></div>
+                <span class="lbl">Wi-Fi</span>
+                <span class="val" id="mWifi">88888888</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click" onclick="go('pBT')">
+                <div class="ico" style="background:#007aff"><img src="icons/bluetooth.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><path d=&quot;M12 2l5.5 5.5-3 3L17.5 13 12 18.5 6.5 13l3-3-3-3z&quot;/></svg>')"></div>
+                <span class="lbl">Bluetooth</span>
+                <span class="val" id="mBt">On</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click" onclick="go('pCell')">
+                <div class="ico" style="background:#34c759"><img src="icons/cellular.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div>
+                <span class="lbl">Cellular</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click" onclick="go('pHotspot')">
+                <div class="ico" style="background:#34c759"><img src="icons/hotspot.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div>
+                <span class="lbl">Personal Hotspot</span>
+                <span class="val" id="mHot">Off</span>
+                <span class="chev">›</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item row-click" onclick="go('pBattery')">
+                <div class="ico" style="background:#34c759"><img src="icons/battery.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><rect x=&quot;4&quot; y=&quot;3&quot; width=&quot;16&quot; height=&quot;18&quot; rx=&quot;2&quot;/></svg>')"></div>
+                <span class="lbl">Battery</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click">
+                <div class="ico" style="background:#8e8e93"><img src="icons/vpn.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div>
+                <span class="lbl">VPN</span>
+                <span class="val">Not Connected</span>
+                <span class="chev">›</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item row-click" onclick="go('pGeneral')">
+                <div class="ico" style="background:#8e8e93"><img src="icons/general.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;18&quot;><path d=&quot;M19.14 12.94c.04-.3.06-.6.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.49.49 0 0014.24 2h-3.84a.49.49 0 00-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L3.06 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z&quot;/></svg>')"></div>
+                <span class="lbl">General</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click" onclick="go('pAccess')">
+                <div class="ico" style="background:#007aff"><img src="icons/accessibility.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div>
+                <span class="lbl">Accessibility</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click">
+                <div class="ico" style="background:#8e8e93"><img src="icons/action_button.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><rect x=&quot;4&quot; y=&quot;4&quot; width=&quot;16&quot; height=&quot;16&quot; rx=&quot;2&quot;/></svg>')"></div>
+                <span class="lbl">Action Button</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click">
+                <div class="ico" style="background:linear-gradient(135deg,#c084fc,#7c3aed,#2563eb)"><img src="icons/apple_intel.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div>
+                <span class="lbl">Apple Intelligence & Siri</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click" onclick="go('pCamera')">
+                <div class="ico" style="background:#636366"><img src="icons/camera.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><path d=&quot;M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4zM9 2L7.2 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.2L15 2H9z&quot;/></svg>')"></div>
+                <span class="lbl">Camera</span>
+                <span class="chev">›</span>
+            </div>
+            <div class="item row-click">
+                <div class="ico" style="background:#8e8e93"><img src="icons/control_center.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><rect x=&quot;3&quot; y=&quot;3&quot; width=&quot;7&quot; height=&quot;7&quot; rx=&quot;1.5&quot;/><rect x=&quot;14&quot; y=&quot;3&quot; width=&quot;7&quot; height=&quot;7&quot; rx=&quot;1.5&quot;/><rect x=&quot;3&quot; y=&quot;14&quot; width=&quot;7&quot; height=&quot;7&quot; rx=&quot;1.5&quot;/><rect x=&quot;14&quot; y=&quot;14&quot; width=&quot;7&quot; height=&quot;7&quot; rx=&quot;1.5&quot;/></svg>')"></div>
+                <span class="lbl">Control Center</span>
+                <span class="chev">›</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item row-click"><div class="ico" style="background:#34c759"><img src="icons/face_id.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><path d=&quot;M18 8h-1V6c0-2.8-2.2-5-5-5S7 3.2 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2z&quot;/></svg>')"></div><span class="lbl">Face ID & Passcode</span><span class="chev">›</span></div>
+            <div class="item row-click"><div class="ico" style="background:#ff3b30"><img src="icons/emergency.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div><span class="lbl">Emergency SOS</span><span class="chev">›</span></div>
+        </div>
+    </div>
+
+    <div class="list">
+        <div class="items">
+            <div class="item row-click"><div class="ico" style="background:#34c759"><img src="icons/game_center.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;10&quot;/></svg>')"></div><span class="lbl">Game Center</span><span class="chev">›</span></div>
+            <div class="item row-click" onclick="go('pIcloud')"><div class="ico" style="background:linear-gradient(180deg,#5ac8fa,#007aff)"><img src="icons/icloud.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><path d=&quot;M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z&quot;/></svg>')"></div><span class="lbl">iCloud</span><span class="chev">›</span></div>
+            <div class="item row-click"><div class="ico" style="background:#000"><img src="icons/wallet.png" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<svg viewBox=&quot;0 0 24 24&quot; fill=&quot;#fff&quot; width=&quot;16&quot;><rect x=&quot;2&quot; y=&quot;4&quot; width=&quot;20&quot; height=&quot;16&quot; rx=&quot;2&quot;/></svg>')"></div><span class="lbl">Wallet & Apple Pay</span><span class="chev">›</span></div>
+        </div>
+    </div>
+
+    </div>
+</div>
+
+<!-- ============ SEARCH BAR (outside pages) ============ -->
+<div class="search-wrap" id="searchBar">
+    <div class="search-in">
+        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 0016 9.5 6.5 6.5 0 109.5 16c1.6 0 3-.6 4.2-1.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1114 9.5 4.5 4.5 0 019.5 14z"/></svg>
+        <input type="text" id="searchInput" placeholder="Search" oninput="doSearch(this.value)">
+        <svg class="mic" viewBox="0 0 24 24"><path d="M12 14c1.7 0 3-1.3 3-3V5c0-1.7-1.3-3-3-3S9 3.3 9 5v6c0 1.7 1.3 3 3 3zm5.3-3c0 3-2.5 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.4 2.7 6.2 6 6.7V21h2v-3.3c3.3-.5 6-3.3 6-6.7h-1.7z"/></svg>
+    </div>
+</div>
+
+<!-- ============ APPLE ID ============ -->
+<div class="page" id="pAppleID">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div style="text-align:center;padding:20px 16px 8px">
+        <div style="width:80px;height:80px;border-radius:20px;background:rgba(142,142,147,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;border:.5px solid rgba(255,255,255,.5)">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="#8e8e93"><path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>
+        </div>
+        <h1 style="font-size:28px;font-weight:700;margin-bottom:6px">Apple Account</h1>
+        <p style="font-size:14px;color:#6e6e73;line-height:1.4">Sign in with your Apple Account to access iCloud, App Store, Apple Music, and more.</p>
+    </div>
+    <div id="aid1">
+        <span class="pw-label">EMAIL OR PHONE NUMBER</span>
+        <div class="pw-wrap"><input class="pw-in" type="text" id="aidEmail" placeholder="example@icloud.com"></div>
+        <button class="big-btn" onclick="aidCont()">Continue</button>
+        <div class="link" onclick="aidCreate()">Don't have an Apple Account? Create one</div>
+    </div>
+    <div id="aid2" style="display:none">
+        <span class="pw-label">PASSWORD</span>
+        <div class="pw-wrap"><div class="pw-f"><input class="pw-in" type="password" id="aidPass" placeholder="Password"><button class="pw-toggle" onclick="aidTogglePw()">Show</button></div></div>
+        <button class="big-btn" onclick="aidSignIn()">Sign In</button>
+        <div class="link" onclick="aidStep1()">Back</div>
+    </div>
+    <div id="aidC" style="display:none">
+        <span class="pw-label">FIRST NAME</span><div class="pw-wrap"><input class="pw-in" type="text" id="cFirst" placeholder="First Name"></div>
+        <span class="pw-label">LAST NAME</span><div class="pw-wrap"><input class="pw-in" type="text" id="cLast" placeholder="Last Name"></div>
+        <span class="pw-label">DATE OF BIRTH</span><div class="pw-wrap"><input class="pw-in" type="date" id="cDob"></div>
+        <span class="pw-label">EMAIL ADDRESS</span><div class="pw-wrap"><input class="pw-in" type="email" id="cEmail" placeholder="example@icloud.com"></div>
+        <span class="pw-label">PASSWORD</span><div class="pw-wrap"><input class="pw-in" type="password" id="cPass" placeholder="At least 8 characters"></div>
+        <span class="pw-label">PHONE NUMBER</span><div class="pw-wrap"><input class="pw-in" type="tel" id="cPhone" placeholder="+1 (555) 000-0000"></div>
+        <button class="big-btn" onclick="aidCreateAcc()">Continue</button>
+        <div class="link" onclick="aidStep1()">Already have an Apple Account? Sign in</div>
+    </div>
+    <div id="aidL" style="display:none;text-align:center;padding:50px 20px"><div class="spinner"></div><p style="color:#8e8e93;font-size:15px">Signing in...</p></div>
+</div>
+
+<!-- ============ WIFI ============ -->
+<div class="page" id="pWifi">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Wi-Fi</div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Wi-Fi</span><div class="sw on" id="wifiSw" onclick="toggleWifi()"></div></div></div></div>
+    <div id="wifiNets"><div class="section">CHOOSE A NETWORK...</div><div class="list"><div class="items" id="wifiList"></div></div></div>
+    <div id="wifiOff" style="display:none;text-align:center;padding:40px 20px;color:#8e8e93;font-size:15px">Turn on Wi-Fi to connect to networks.</div>
+</div>
+
+<!-- ============ BLUETOOTH ============ -->
+<div class="page" id="pBT">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Bluetooth</div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Bluetooth</span><div class="sw on" id="btSw" onclick="toggleBT()"></div></div></div></div>
+    <div id="btDevs"><div class="section">MY DEVICES</div><div class="list"><div class="items"><div class="item row-click"><div class="ico" style="background:#8e8e93"><svg viewBox="0 0 24 24" fill="#fff" width="18" height="18"><circle cx="12" cy="12" r="10"/></svg></div><span class="lbl">AirPods Pro</span><span class="val">Connected</span></div><div class="item row-click"><div class="ico" style="background:#8e8e93"><svg viewBox="0 0 24 24" fill="#fff" width="18" height="18"><rect x="3" y="6" width="18" height="12" rx="2"/></svg></div><span class="lbl">Magic Keyboard</span><span class="val">Not Connected</span></div></div></div></div>
+    <div id="btOff" style="display:none;text-align:center;padding:40px 20px;color:#8e8e93;font-size:15px">Turn on Bluetooth to connect to devices.</div>
+</div>
+
+<!-- ============ CELLULAR ============ -->
+<div class="page" id="pCell">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Cellular</div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Cellular Data</span><div class="sw on" onclick="this.classList.toggle('on')"></div></div><div class="item row-click"><span class="lbl">Cellular Data Options</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Network Selection</span><span class="val">Auto</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ HOTSPOT ============ -->
+<div class="page" id="pHotspot">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Personal Hotspot</div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Allow Others to Join</span><div class="sw" id="hotSw" onclick="toggleHot()"></div></div><div class="item row-click"><span class="lbl">Password</span><span class="val">••••••••</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ BATTERY ============ -->
+<div class="page" id="pBattery">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Battery</div>
+    <div class="bat-bar"><svg width="80" height="40" viewBox="0 0 80 40"><rect width="72" height="36" rx="6" fill="none" stroke="#c7c7cc" stroke-width="2"/><rect x="72" y="10" width="6" height="16" rx="2" fill="#c7c7cc"/><rect x="4" y="4" width="54" height="28" rx="4" fill="#34c759"/></svg><div style="margin-top:12px;font-size:28px;font-weight:700">78%</div><div style="color:#8e8e93;font-size:13px">Current Charge</div></div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Low Power Mode</span><div class="sw" onclick="this.classList.toggle('on')"></div></div><div class="item row-click"><span class="lbl">Battery Health</span><span class="val">89%</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ GENERAL ============ -->
+<div class="page" id="pGeneral">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div style="text-align:center;padding:16px 0 8px">
+        <div class="gear"><svg viewBox="0 0 24 24" fill="#8e8e93" width="36" height="36"><path d="M19.14 12.94c.04-.3.06-.6.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.49.49 0 0014.24 2h-3.84a.49.49 0 00-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L3.06 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg></div>
+        <h1 style="font-size:28px;font-weight:700;margin-bottom:6px">General</h1>
+        <p style="font-size:14px;color:#6e6e73;padding:0 20px;line-height:1.45">Manage your overall setup and preferences for iPhone, such as software updates, device language, CarPlay, AirDrop, and more.</p>
+    </div>
+    <div class="list"><div class="items"><div class="item row-click" onclick="go('pAbout')"><span class="lbl">About</span><span class="chev">›</span></div><div class="item row-click" onclick="showModal('mUpdate')"><span class="lbl">Software Update</span><span class="chev">›</span></div><div class="item row-click" onclick="go('pStorage')"><span class="lbl">iPhone Storage</span><span class="chev">›</span></div></div></div>
+    <div class="list"><div class="items"><div class="item row-click"><span class="lbl">AppleCare & Warranty</span><span class="val">✓</span><span class="chev">›</span></div></div></div>
+    <div class="list"><div class="items"><div class="item row-click"><span class="lbl">AirDrop</span><span class="val">Contacts Only</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">AirPlay & Handoff</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Picture in Picture</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">CarPlay</span><span class="chev">›</span></div></div></div>
+    <div class="list"><div class="items"><div class="item row-click" onclick="go('pLang')"><span class="lbl">Language & Region</span><span class="val" id="mLang">English</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Keyboard</span><span class="chev">›</span></div></div></div>
+    <div class="list"><div class="items"><div class="item row-click" onclick="showModal('mReset')"><span class="lbl">Transfer or Reset iPhone</span><span class="chev">›</span></div><div class="item row-click" onclick="showModal('mOff')"><span class="lbl" style="color:#ff3b30">Shut Down</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ ABOUT ============ -->
+<div class="page" id="pAbout">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>General</button></div>
+    <div class="sub-title">About</div>
+    <div class="list"><div class="items">
+        <div class="item"><span class="lbl">Name</span><span class="val">iPhone 57 Pro Max</span><span class="chev">›</span></div>
+        <div class="item"><span class="lbl">iOS Version</span><span class="val">67.25</span><span class="chev">›</span></div>
+        <div class="item"><span class="lbl">Model Name</span><span class="val">iPhone 17 Pro Max</span></div>
+        <div class="item"><span class="lbl">Model Number</span><span class="val">676925</span></div>
+        <div class="item"><span class="lbl">Serial Number</span><span class="val">F228SGDUY</span></div>
+        <div class="item"><span class="lbl">Wi-Fi Address</span><span class="val">3C:22:FB:A1:B2:C3</span></div>
+        <div class="item"><span class="lbl">Bluetooth</span><span class="val">3C:22:FB:A1:B2:C4</span></div>
+        <div class="item"><span class="lbl">IMEI</span><span class="val">35 345678 901234 5</span></div>
+    </div></div>
+    <div class="list"><div class="items">
+        <div class="item row-click"><span class="lbl">Songs</span><span class="val">0</span></div>
+        <div class="item row-click"><span class="lbl">Videos</span><span class="val">0</span></div>
+        <div class="item row-click"><span class="lbl">Photos</span><span class="val">0</span></div>
+        <div class="item row-click"><span class="lbl">Applications</span><span class="val">48</span></div>
+    </div></div>
+    <div class="list"><div class="items">
+        <div class="item"><span class="lbl">Capacity</span><span class="val">256 GB</span></div>
+        <div class="item"><span class="lbl">Available</span><span class="val">208.8 GB</span></div>
+    </div></div>
+    <div class="list"><div class="items">
+        <div class="item"><span class="lbl">Carrier</span><span class="val">T-Mobile</span></div>
+        <div class="item"><span class="lbl">Modem Firmware</span><span class="val">2.14.01</span></div>
+    </div></div>
+</div>
+
+<!-- ============ ACCESSIBILITY ============ -->
+<div class="page" id="pAccess">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Accessibility</div>
+    <div class="section">VISION</div>
+    <div class="list"><div class="items"><div class="item row-click"><span class="lbl">VoiceOver</span><span class="val">Off</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Zoom</span><span class="val">Off</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Display & Text Size</span><span class="chev">›</span></div></div></div>
+    <div class="section">PHYSICAL AND MOTOR</div>
+    <div class="list"><div class="items"><div class="item row-click"><span class="lbl">Touch</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Face ID & Attention</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ CAMERA ============ -->
+<div class="page" id="pCamera">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">Camera</div>
+    <div class="list"><div class="items"><div class="item row-click"><span class="lbl">Record Video</span><span class="val">4K at 60 fps</span><span class="chev">›</span></div><div class="item row-click"><span class="lbl">Grid</span><div class="sw on" onclick="this.classList.toggle('on')"></div></div></div></div>
+</div>
+
+<!-- ============ STORAGE ============ -->
+<div class="page" id="pStorage">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div class="sub-title">iPhone Storage</div>
+    <div class="storage-bar"><div style="font-size:28px;font-weight:700">47.2 GB</div><div style="color:#8e8e93;font-size:13px">of 256 GB Used</div><div style="margin-top:16px;height:8px;background:rgba(0,0,0,.06);border-radius:4px;overflow:hidden"><div style="height:100%;width:18%;background:linear-gradient(90deg,#007aff,#5ac8fa);border-radius:4px"></div></div></div>
+    <div class="list"><div class="items"><div class="item"><span class="lbl">Apps</span><span class="val">18.3 GB</span></div><div class="item"><span class="lbl">Photos</span><span class="val">12.1 GB</span></div><div class="item"><span class="lbl">iOS</span><span class="val">9.8 GB</span></div></div></div>
+</div>
+
+<!-- ============ ICLOUD ============ -->
+<div class="page" id="pIcloud">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>Settings</button></div>
+    <div style="text-align:center;padding:16px 0 8px"><div style="width:60px;height:60px;border-radius:14px;background:linear-gradient(180deg,#5ac8fa,#007aff);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;border:.5px solid rgba(255,255,255,.3)"><svg viewBox="0 0 24 24" fill="#fff" width="34" height="34"><path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg></div><h1 style="font-size:28px;font-weight:700;margin-bottom:6px">iCloud</h1><p style="font-size:14px;color:#6e6e73">Sign in to set up iCloud</p></div>
+    <div class="list"><div class="items"><div class="item row-click" onclick="showModal('mAppleID')"><span class="lbl" style="color:#007aff">Sign In</span><span class="chev">›</span></div></div></div>
+</div>
+
+<!-- ============ LANGUAGE ============ -->
+<div class="page" id="pLang">
+    <div class="nav"><button class="nav-back" onclick="back()"><svg viewBox="0 0 10 18" fill="#007aff"><path d="M9 1L1 9l8 8"/></svg>General</button></div>
+    <div class="sub-title">Language & Region</div>
+    <div class="list"><div class="items">
+        <div class="item row-click" onclick="setLang('en')"><span class="lbl">English</span><span class="ck" id="lk-en">✓</span></div>
+        <div class="item row-click" onclick="setLang('ru')"><span class="lbl">Русский</span><span class="ck" id="lk-ru" style="display:none">✓</span></div>
+        <div class="item row-click" onclick="setLang('uk')"><span class="lbl">Українська</span><span class="ck" id="lk-uk" style="display:none">✓</span></div>
+        <div class="item row-click" onclick="setLang('tr')"><span class="lbl">Türkçe</span><span class="ck" id="lk-tr" style="display:none">✓</span></div>
+        <div class="item row-click" onclick="setLang('es')"><span class="lbl">Español</span><span class="ck" id="lk-es" style="display:none">✓</span></div>
+    </div></div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-bg" id="mAppleID"><div class="modal-box"><div class="modal-body"><h3>Apple ID Not Found</h3><p>This Apple Account could not be found. Check your Apple Account and try again.</p></div><div class="modal-btns"><button class="b" onclick="hideModal('mAppleID')">OK</button></div></div></div>
+<div class="modal-bg" id="mServer"><div class="modal-box"><div class="modal-body"><h3>Error</h3><p>Unable to connect to the server. Please check your internet connection and try again later.</p></div><div class="modal-btns"><button class="b" onclick="hideModal('mServer')">OK</button></div></div></div>
+<div class="modal-bg" id="mWrong"><div class="modal-box"><div class="modal-body"><h3>Incorrect Apple ID or Password</h3><p>The Apple Account or password you entered is incorrect.</p></div><div class="modal-btns"><button class="b" onclick="hideModal('mWrong')">OK</button></div></div></div>
+<div class="modal-bg" id="mWifiPw"><div class="modal-box"><div class="modal-body"><h3>Enter Password</h3><p id="wifiNetName"></p><div style="padding:12px 16px 0"><input class="pw-in" type="password" id="wifiPwIn" placeholder="Password"></div></div><div class="modal-btns"><button onclick="hideModal('mWifiPw')">Cancel</button><button class="b" onclick="wifiJoin()">Join</button></div></div></div>
+<div class="modal-bg" id="mUpdate"><div class="modal-box"><div class="modal-body"><h3>Software Update</h3><p>iOS 27.0 — Your software is up to date.</p></div><div class="modal-btns"><button class="b" onclick="hideModal('mUpdate')">OK</button></div></div></div>
+<div class="modal-bg" id="mReset"><div class="modal-box"><div class="modal-body"><h3>Transfer or Reset iPhone</h3><p>This will erase all content and settings. Are you sure?</p></div><div class="modal-btns"><button onclick="hideModal('mReset')">Cancel</button><button class="b" style="color:#ff3b30" onclick="hideModal('mReset')">Reset</button></div></div></div>
+<div class="modal-bg" id="mOff"><div class="modal-box"><div class="modal-body"><h3>Shut Down</h3><p>Are you sure you want to shut down?</p></div><div class="modal-btns"><button onclick="hideModal('mOff')">Cancel</button><button class="b" style="color:#ff3b30" onclick="hideModal('mOff')">Shut Down</button></div></div></div>
+
+</div>
+
+<script>
+let cWifi='88888888',selNet=null;
+const nets=[{n:'88888888',l:1,s:3},{n:'Neighbors_5G',l:1,s:3},{n:'CoffeeShop_Free',l:0,s:2},{n:'Office_WiFi',l:1,s:2},{n:'TP-Link_A3F2',l:1,s:1}];
+
+function renderWifi(){
+const el=document.getElementById('wifiList');el.innerHTML='';
+nets.forEach(n=>{
+const r=document.createElement('div');r.className='item row-click';r.onclick=()=>pickNet(n.n,n.l);
+let sg='<div class="signal">';for(let i=0;i<3;i++)sg+='<div class="sb'+(i<n.s?' a':'')+'" style="height:'+(6+i*4)+'px"></div>';sg+='</div>';
+const lk=n.l?'<svg class="lock" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.8-2.2-5-5-5S7 3.2 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.7 1.4-3.1 3.1-3.1s3.1 1.4 3.1 3.1v2z"/></svg>':'';
+const ck=cWifi===n.n?'<span class="ck">✓</span>':'';
+r.innerHTML=sg+'<span class="lbl">'+n.n+'</span>'+lk+ck;el.appendChild(r);
+});
+}
+function pickNet(n,l){if(n===cWifi)return;selNet=n;document.getElementById('wifiNetName').textContent=n;document.getElementById('wifiPwIn').value='';l?showModal('mWifiPw'):wifiJoin();}
+function wifiJoin(){hideModal('mWifiPw');cWifi=selNet;document.getElementById('mWifi').textContent=cWifi;renderWifi();}
+function toggleWifi(){const t=document.getElementById('wifiSw');t.classList.toggle('on');document.getElementById('wifiNets').style.display=t.classList.contains('on')?'':'none';document.getElementById('wifiOff').style.display=t.classList.contains('on')?'none':'';}
+function toggleBT(){const t=document.getElementById('btSw');t.classList.toggle('on');document.getElementById('btDevs').style.display=t.classList.contains('on')?'':'none';document.getElementById('btOff').style.display=t.classList.contains('on')?'none':'';document.getElementById('mBt').textContent=t.classList.contains('on')?'On':'Off';}
+function toggleHot(){const t=document.getElementById('hotSw');t.classList.toggle('on');document.getElementById('mHot').textContent=t.classList.contains('on')?'On':'Off';}
+
+function aidStep1(){document.getElementById('aid1').style.display='';document.getElementById('aid2').style.display='none';document.getElementById('aidC').style.display='none';document.getElementById('aidL').style.display='none';}
+function aidStep2(){document.getElementById('aid1').style.display='none';document.getElementById('aid2').style.display='';document.getElementById('aidC').style.display='none';document.getElementById('aidL').style.display='none';}
+function aidCreate(){document.getElementById('aid1').style.display='none';document.getElementById('aid2').style.display='none';document.getElementById('aidC').style.display='';document.getElementById('aidL').style.display='none';}
+function aidCont(){if(!document.getElementById('aidEmail').value.trim())return;aidStep2();}
+function aidTogglePw(){const i=document.getElementById('aidPass'),b=event.target;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide';}
+function aidSignIn(){if(!document.getElementById('aidPass').value)return;document.getElementById('aid2').style.display='none';document.getElementById('aidL').style.display='';setTimeout(()=>{document.getElementById('aidL').style.display='none';showModal('mAppleID');aidStep2();document.getElementById('aidPass').value='';},1500);}
+function aidCreateAcc(){const f=document.getElementById('cFirst').value.trim(),l=document.getElementById('cLast').value.trim(),e=document.getElementById('cEmail').value.trim(),p=document.getElementById('cPass').value;if(!f||!l||!e||!p)return;document.getElementById('aidC').style.display='none';document.getElementById('aidL').style.display='';setTimeout(()=>{document.getElementById('aidL').style.display='none';showModal('mServer');aidCreate();},2000);}
+
+function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='pWifi')renderWifi();if(id==='pAppleID')aidStep1();document.getElementById(id).scrollTop=0;document.getElementById('searchBar').style.display=id==='pMain'?'':'none';}
+function back(){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('pMain').classList.add('active');document.getElementById('pMain').scrollTop=0;document.getElementById('searchBar').style.display='';}
+function showModal(id){document.getElementById(id).classList.add('active');}
+function hideModal(id){document.getElementById(id).classList.remove('active');}
+
+function doSearch(q){
+q=q.toLowerCase().trim();
+const items=document.querySelectorAll('#pMain .item');
+const lists=document.querySelectorAll('#pMain .list');
+if(!q){items.forEach(i=>i.style.display='');lists.forEach(l=>l.style.display='');return;}
+items.forEach(i=>{
+const lbl=i.querySelector('.lbl');
+const val=i.querySelector('.val');
+const text=(lbl?lbl.textContent:'')+(val?' '+val.textContent:'');
+i.style.display=text.toLowerCase().includes(q)?'':'none';
+});
+lists.forEach(l=>{
+const vis=l.querySelectorAll('.item:not([style*="display: none"])');
+l.style.display=vis.length?'':'none';
+});
+}
+
+const langNames={en:'English',ru:'Русский',uk:'Українська',tr:'Türkçe',es:'Español'};
+const langStrings={
+en:{settings:'Settings',airplane:'Airplane Mode',wifi:'Wi-Fi',bt:'Bluetooth',cellular:'Cellular',hotspot:'Personal Hotspot',battery:'Battery',vpn:'VPN',general:'General',accessibility:'Accessibility',action:'Action Button',apple_intel:'Apple Intelligence & Siri',camera:'Camera',control:'Control Center',face:'Face ID & Passcode',emergency:'Emergency SOS',game:'Game Center',icloud:'iCloud',wallet:'Wallet & Apple Pay',search:'Search',on:'On',off:'Off',about:'About',update:'Software Update',storage:'iPhone Storage',aircare:'AppleCare & Warranty',airdrop:'AirDrop',airplay:'AirPlay & Handoff',pip:'Picture in Picture',carplay:'CarPlay',lang:'Language & Region',keyboard:'Keyboard',reset:'Transfer or Reset iPhone',shutdown:'Shut Down'},
+ru:{settings:'Настройки',airplane:'Авиарежим',wifi:'Wi-Fi',bt:'Bluetooth',cellular:'Сотовая связь',hotspot:'Личная точка доступа',battery:'Аккумулятор',vpn:'VPN',general:'Основные',accessibility:'Доступность',action:'Кнопка действия',apple_intel:'Apple Intelligence и Siri',camera:'Камера',control:'Центр управления',face:'Face ID и код-пароль',emergency:'Экстренный SOS',game:'Game Center',icloud:'iCloud',wallet:'Wallet и Apple Pay',search:'Поиск',on:'Вкл.',off:'Выкл.',about:'Об устройстве',update:'Обновление ПО',storage:'Память iPhone',aircare:'AppleCare и гарантия',airdrop:'AirDrop',airplay:'AirPlay и непрерывность',pip:'Картинка в картинке',carplay:'CarPlay',lang:'Язык и регион',keyboard:'Клавиатура',reset:'Перенос или сброс iPhone',shutdown:'Выключить'},
+uk:{settings:'Налаштування',airplane:'Режим польоту',wifi:'Wi-Fi',bt:'Bluetooth',cellular:'Стільниковий зв\'язок',hotspot:'Особиста точка доступу',battery:'Акумулятор',vpn:'VPN',general:'Основні',accessibility:'Доступність',action:'Кнопка дії',apple_intel:'Apple Intelligence та Siri',camera:'Камера',control:'Центр керування',face:'Face ID та код-пароль',emergency:'Emergency SOS',game:'Game Center',icloud:'iCloud',wallet:'Wallet та Apple Pay',search:'Пошук',on:'Увімкнено',off:'Вимкнено',about:'Про пристрій',update:'Оновлення ПЗ',storage:'Пам\'ять iPhone',aircare:'AppleCare та гарантія',airdrop:'AirDrop',airplay:'AirPlay та безперервність',pip:'Картинка в картинці',carplay:'CarPlay',lang:'Мова та регіон',keyboard:'Клавіатура',reset:'Перенесення або скидання iPhone',shutdown:'Вимкнути'},
+tr:{settings:'Ayarlar',airplane:'Uçak Modu',wifi:'Wi-Fi',bt:'Bluetooth',cellular:'Hücresel',hotspot:'Kişisel Hotspot',battery:'Pil',vpn:'VPN',general:'Genel',accessibility:'Erişilebilirlik',action:'Eylem Düğmesi',apple_intel:'Apple Intelligence ve Siri',camera:'Kamera',control:'Kontrol Merkezi',face:'Face ID ve Parola',emergency:'Acil SOS',game:'Game Center',icloud:'iCloud',wallet:'Cüzdan ve Apple Pay',search:'Ara',on:'Açık',off:'Kapalı',about:'Hakkında',update:'Yazılım Güncellemesi',storage:'iPhone Depolama',aircare:'AppleCare ve Garanti',airdrop:'AirDrop',airplay:'AirPlay ve Süreklilik',pip:'Resim İçinde Resim',carplay:'CarPlay',lang:'Dil ve Bölge',keyboard:'Klavye',reset:'iPhone\'u Aktar veya Sıfırla',shutdown:'Kapat'},
+es:{settings:'Ajustes',airplane:'Modo Avión',wifi:'Wi-Fi',bt:'Bluetooth',cellular:'Celular',hotspot:'Punto de acceso personal',battery:'Batería',vpn:'VPN',general:'General',accessibility:'Accesibilidad',action:'Botón de Acción',apple_intel:'Apple Intelligence y Siri',camera:'Cámara',control:'Centro de control',face:'Face ID y código',emergency:'Emergency SOS',game:'Game Center',icloud:'iCloud',wallet:'Wallet y Apple Pay',search:'Buscar',on:'Activo',off:'Inactivo',about:'Información',update:'Actualización de software',storage:'Almacenamiento del iPhone',aircare:'AppleCare y garantía',airdrop:'AirDrop',airplay:'AirPlay y continuidad',pip:'Imagen en imagen',carplay:'CarPlay',lang:'Idioma y región',keyboard:'Teclado',reset:'Transferir o restablecer iPhone',shutdown:'Apagar'}
+};
+
+function setLang(lang){
+localStorage.setItem('ios_settings_lang',lang);
+applyLang(lang);
+document.getElementById('pLang').querySelector('.sub-title').textContent='Language & Region';
+['en','ru','uk','tr','es'].forEach(l=>{
+const el=document.getElementById('lk-'+l);
+if(el)el.style.display=l===lang?'':'none';
+});
+}
+
+function applyLang(lang){
+const s=langStrings[lang]||langStrings.en;
+const els={
+settings:'pMain .title',
+};
+document.querySelector('#pMain .title').textContent=s.settings;
+document.getElementById('mLang').textContent=langNames[lang];
+const map={
+pMain:[['Wi-Fi',s.wifi],['Bluetooth',s.bt],['Cellular',s.cellular],['Personal Hotspot',s.hotspot],['Battery',s.battery],['VPN',s.vpn],['General',s.general],['Accessibility',s.accessibility],['Action Button',s.action],['Apple Intelligence & Siri',s.apple_intel],['Camera',s.camera],['Control Center',s.control],['Face ID & Passcode',s.face],['Emergency SOS',s.emergency],['Game Center',s.game],['iCloud',s.icloud],['Wallet & Apple Pay',s.wallet]],
+pGeneral:[['About',s.about],['Software Update',s.update],['iPhone Storage',s.storage],['AppleCare & Warranty',s.aircare],['AirDrop',s.airdrop],['AirPlay & Handoff',s.airplay],['Picture in Picture',s.pip],['CarPlay',s.carplay],['Language & Region',s.lang],['Keyboard',s.keyboard],['Transfer or Reset iPhone',s.reset],['Shut Down',s.shutdown]]
+};
+Object.keys(map).forEach(pageId=>{
+const page=document.getElementById(pageId);
+if(!page)return;
+map[pageId].forEach(([from,to])=>{
+page.querySelectorAll('.lbl').forEach(l=>{if(l.textContent===from)l.textContent=to;});
+});
+});
+}
+
+// Load saved language on start
+(function(){
+const saved=localStorage.getItem('ios_settings_lang')||'en';
+applyLang(saved);
+['en','ru','uk','tr','es'].forEach(l=>{
+const el=document.getElementById('lk-'+l);
+if(el)el.style.display=l===saved?'':'none';
+});
+})();
+</script>
+</body>
+</html>
